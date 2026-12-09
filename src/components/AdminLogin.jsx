@@ -97,7 +97,6 @@ export default function AdminLogin({ onSuccess, onClose }) {
     <div
       className="fixed inset-0 z-[9999] flex items-center justify-center p-4"
       style={{ background: 'rgba(7,26,61,0.88)', backdropFilter: 'blur(10px)' }}
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.94, y: 20 }}
@@ -119,7 +118,7 @@ export default function AdminLogin({ onSuccess, onClose }) {
               </h2>
             </div>
           </div>
-          <button onClick={onClose} className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors">
+          <button type="button" onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors">
             <X size={16} className="text-white" />
           </button>
         </div>
@@ -133,6 +132,7 @@ export default function AdminLogin({ onSuccess, onClose }) {
               initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}
               transition={{ duration: 0.2 }}
               onSubmit={handleSubmit}
+              autoComplete="off"
               className="px-7 py-7 space-y-5"
             >
               {/* Lock notice */}
@@ -166,7 +166,7 @@ export default function AdminLogin({ onSuccess, onClose }) {
                   type="email"
                   value={email}
                   onChange={(e) => { setEmail(e.target.value); setError(''); }}
-                  autoComplete="email"
+                  autoComplete="off"
                   disabled={locked || loading}
                   placeholder="Enter admin email"
                   className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50 text-[#071A3D] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#071A3D]/20 focus:border-[#071A3D] transition-all disabled:opacity-50"
@@ -190,7 +190,7 @@ export default function AdminLogin({ onSuccess, onClose }) {
                     type={showPwd ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => { setPassword(e.target.value); setError(''); }}
-                    autoComplete="current-password"
+                    autoComplete="new-password"
                     disabled={locked || loading}
                     placeholder="Enter password"
                     className="w-full px-4 py-3 pr-12 rounded-xl border border-slate-200 bg-slate-50 text-[#071A3D] text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#071A3D]/20 focus:border-[#071A3D] transition-all disabled:opacity-50"

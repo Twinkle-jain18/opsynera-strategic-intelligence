@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { useState, useEffect, useCallback, useRef } from 'react';
+import { Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
@@ -47,6 +47,7 @@ function AnimatedRoutes() {
 }
 
 export default function App() {
+  const navigate = useNavigate();
   const [splashDone,     setSplashDone]     = useState(false);
   const [showAdminLogin, setShowAdminLogin] = useState(false);
   const [adminLoggedIn,  setAdminLoggedIn]  = useState(false);
@@ -77,9 +78,8 @@ export default function App() {
     };
   }, [splashDone]);
 
-  // 6-click secret trigger — resets after 2 seconds of inactivity
-  const [clickCount, setClickCount] = useState(0);
-  const [clickTimer, setClickTimer] = useState(null);
+  // 4-click secret trigger — no time limit between clicks
+  const clickCountRef = useRef(0);
 
   // ── Database-backed Admin Verification via onAuthStateChanged ──
   // Checks Firestore `/admins/{uid}` to verify authorization and status in the DB.
@@ -137,21 +137,13 @@ export default function App() {
   }, []);
 
   const handleLogoSecretClick = useCallback(() => {
-    setClickCount((prev) => {
-      const next = prev + 1;
-      clearTimeout(clickTimer);
-      const t = setTimeout(() => setClickCount(0), 2000);
-      setClickTimer(t);
-
-      if (next >= 6) {
-        setClickCount(0);
-        clearTimeout(t);
-        if (!adminLoggedIn) setShowAdminLogin(true);
-        else handleLogout();
-      }
-      return next;
-    });
-  }, [clickTimer, adminLoggedIn]);
+    if (showAdminLogin || adminLoggedIn) return;
+    clickCountRef.current += 1;
+    if (clickCountRef.current >= 4) {
+      clickCountRef.current = 0;
+      setShowAdminLogin(true);
+    }
+  }, [showAdminLogin, adminLoggedIn]);
 
   const handleLoginSuccess = () => {
     setShowAdminLogin(false);
@@ -165,6 +157,12 @@ export default function App() {
       console.error('Sign out error:', err);
     }
     setAdminLoggedIn(false);
+  };
+
+  const handleViewSite = async () => {
+    await handleLogout();
+    navigate('/');
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
   };
 
   return (
@@ -200,7 +198,10 @@ export default function App() {
         {showAdminLogin && !adminLoggedIn && authChecked && (
           <AdminLogin
             onSuccess={handleLoginSuccess}
-            onClose={() => setShowAdminLogin(false)}
+            onClose={() => {
+              clickCountRef.current = 0;
+              setShowAdminLogin(false);
+            }}
           />
         )}
       </AnimatePresence>
@@ -214,7 +215,7 @@ export default function App() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.25 }}
           >
-            <AdminPanel onLogout={handleLogout} />
+            <AdminPanel onLogout={handleLogout} onViewSite={handleViewSite} />
           </motion.div>
         )}
       </AnimatePresence>
