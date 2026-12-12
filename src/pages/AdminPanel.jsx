@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  FileText, Mail, Settings, LogOut, Eye,
-  Shield, Globe, AlertTriangle, Lock,
-  ChevronRight, BarChart2, X, ExternalLink,
+  FileText, Mail, LogOut, Eye,
+  Shield, Globe, AlertTriangle,
+  ChevronRight, X, ExternalLink,
   Plus, Edit2, Trash2, Phone, MessageCircle, Save,
   Building2, Layers, Briefcase, Landmark, Monitor, Loader2
 } from 'lucide-react';
@@ -30,7 +30,6 @@ const NAV_ITEMS = [
   { key: 'services',   label: 'Services',   Icon: FileText },
   { key: 'industries', label: 'Industries', Icon: Building2 },
   { key: 'contacts',   label: 'Contacts',   Icon: Mail },
-  { key: 'settings',   label: 'Settings',   Icon: Settings },
 ];
 
 // ── Reusable Modal Shell ─────────────────────────────────────────
@@ -666,30 +665,23 @@ function ContactsManager() {
 // ═══════════════════════════════════════════════════════════════
 //  MAIN ADMIN PANEL
 // ═══════════════════════════════════════════════════════════════
-export default function AdminPanel({ onLogout }) {
-  const [activeTab, setActiveTab]     = useState('services');
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+export default function AdminPanel({ onLogout, onViewSite }) {
+  const [activeTab, setActiveTab] = useState('services');
 
   return (
     <div className="fixed inset-0 z-[9998] flex bg-[#F5F7FA] overflow-hidden" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
 
       {/* Sidebar */}
-      <motion.aside
-        animate={{ width: sidebarOpen ? 220 : 68 }}
-        transition={{ duration: 0.25, ease: 'easeInOut' }}
-        className="flex-shrink-0 bg-[#071A3D] flex flex-col overflow-hidden h-full"
-      >
+      <aside className="w-[220px] flex-shrink-0 bg-[#071A3D] flex flex-col overflow-hidden h-full">
         {/* Logo */}
         <div className="px-3.5 py-5 flex items-center gap-3 border-b border-white/10">
           <div className="w-9 h-9 rounded-xl bg-[#C49A6C]/20 border border-[#C49A6C]/30 flex items-center justify-center flex-shrink-0">
             <Shield size={18} className="text-[#C49A6C]" />
           </div>
-          {sidebarOpen && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }}>
-              <p className="text-[9px] font-black tracking-[0.2em] text-[#C49A6C] uppercase leading-none">Opsynera</p>
-              <p className="text-white font-bold text-xs tracking-wide mt-0.5">Admin Panel</p>
-            </motion.div>
-          )}
+          <div>
+            <p className="text-[9px] font-black tracking-[0.2em] text-[#C49A6C] uppercase leading-none">Opsynera</p>
+            <p className="text-white font-bold text-xs tracking-wide mt-0.5">Admin Panel</p>
+          </div>
         </div>
 
         {/* Nav */}
@@ -703,24 +695,20 @@ export default function AdminPanel({ onLogout }) {
               }`}
             >
               <Icon size={17} className="flex-shrink-0" />
-              {sidebarOpen && <span className="text-sm font-semibold truncate">{label}</span>}
-              {sidebarOpen && activeTab === key && <ChevronRight size={13} className="ml-auto opacity-50" />}
+              <span className="text-sm font-semibold truncate">{label}</span>
+              {activeTab === key && <ChevronRight size={13} className="ml-auto opacity-50" />}
             </button>
           ))}
         </nav>
 
         {/* Footer */}
-        <div className="px-2 py-4 border-t border-white/10 space-y-1">
-          <button onClick={() => setSidebarOpen(!sidebarOpen)} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-white/40 hover:text-white/70 hover:bg-white/5 transition-all">
-            <BarChart2 size={17} className="flex-shrink-0" />
-            {sidebarOpen && <span className="text-xs font-medium">Collapse</span>}
-          </button>
-          <button onClick={onLogout} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-all">
+        <div className="px-2 py-3 border-t border-white/10">
+          <button onClick={onLogout} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-all cursor-pointer">
             <LogOut size={17} className="flex-shrink-0" />
-            {sidebarOpen && <span className="text-sm font-semibold">Sign Out</span>}
+            <span className="text-sm font-semibold">Sign Out</span>
           </button>
         </div>
-      </motion.aside>
+      </aside>
 
       {/* Main */}
       <div className="flex-1 flex flex-col overflow-hidden">
@@ -733,9 +721,13 @@ export default function AdminPanel({ onLogout }) {
             <p className="text-xs text-slate-400 font-medium">Opsynera Strategic Intelligence • Admin Access</p>
           </div>
           <div className="flex items-center gap-3">
-            <a href="/" target="_blank" rel="noopener" className="flex items-center gap-1.5 text-xs font-semibold text-[#071A3D] border border-slate-200 px-3 py-1.5 rounded-lg hover:bg-slate-50 transition-colors">
+            <button
+              type="button"
+              onClick={onViewSite}
+              className="flex items-center gap-1.5 text-xs font-semibold text-[#071A3D] border border-slate-200 px-3 py-1.5 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
+            >
               <ExternalLink size={12} /> View Site
-            </a>
+            </button>
             <div className="w-8 h-8 rounded-full bg-[#071A3D] flex items-center justify-center">
               <span className="text-white text-xs font-black">A</span>
             </div>
@@ -753,47 +745,6 @@ export default function AdminPanel({ onLogout }) {
               {activeTab === 'services'   && <ServicesManager />}
               {activeTab === 'industries' && <IndustriesManager />}
               {activeTab === 'contacts'   && <ContactsManager />}
-
-              {activeTab === 'settings' && (
-                <div className="space-y-5 max-w-2xl">
-                  {[
-                    { title: 'Database & Environment', Icon: Globe, items: [
-                      ['Site Name', 'Opsynera – Strategic Intelligence Advisory'],
-                      ['Backend Database', 'Cloud Firestore (asia-south1)'],
-                      ['Project ID', 'opsynera-intelligence'],
-                      ['Inquiries Connection', 'Live Firestore Real-time Stream'],
-                    ]},
-                    { title: 'Security & Access Control', Icon: Lock, items: [
-                      ['Authenticated Account', auth.currentUser?.email || 'Authorized Administrator'],
-                      ['Role & Permission',    'Superadmin (Stored in Firestore DB)'],
-                      ['Session Persistence',  'Firebase Auth Secure State'],
-                      ['Recovery Email',       'opsynerastatintadvisory@gmail.com'],
-                    ]},
-                  ].map(({ title, Icon, items }) => (
-                    <div key={title} className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-                      <div className="px-6 py-4 border-b border-slate-100 flex items-center gap-2">
-                        <Icon size={15} className="text-[#C49A6C]" />
-                        <h2 className="text-sm font-extrabold text-[#071A3D]">{title}</h2>
-                      </div>
-                      <div className="divide-y divide-slate-100">
-                        {items.map(([label, value]) => (
-                          <div key={label} className="px-6 py-3.5 flex items-center justify-between gap-4">
-                            <span className="text-xs font-bold text-slate-500 uppercase tracking-wide flex-shrink-0">{label}</span>
-                            <span className="text-xs font-semibold text-[#071A3D] text-right">{value}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                  <div className="bg-red-50 border border-red-200 rounded-2xl px-6 py-5">
-                    <p className="text-xs font-bold text-red-800 mb-1 flex items-center gap-1.5"><AlertTriangle size={13} /> Danger Zone</p>
-                    <p className="text-xs text-red-600 mb-3">Signing out ends your admin session immediately.</p>
-                    <button onClick={onLogout} className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-4 py-2 rounded-lg transition-colors">
-                      <LogOut size={13} /> Sign Out Now
-                    </button>
-                  </div>
-                </div>
-              )}
             </motion.div>
           </AnimatePresence>
         </main>
