@@ -29,7 +29,7 @@ const ICON_MAP = { Building2, Landmark, Monitor, Layers, Briefcase, Globe, Shiel
 const NAV_ITEMS = [
   { key: 'services',   label: 'Services',   Icon: FileText },
   { key: 'industries', label: 'Industries', Icon: Building2 },
-  { key: 'contacts',   label: 'Contacts',   Icon: Mail },
+  { key: 'contacts',   label: 'Responses',  Icon: Mail },
 ];
 
 // ── Reusable Modal Shell ─────────────────────────────────────────
