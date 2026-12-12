@@ -7,9 +7,8 @@ import {
   Plus, Edit2, Trash2, Phone, MessageCircle, Save,
   Building2, Layers, Briefcase, Landmark, Monitor, Loader2
 } from 'lucide-react';
-import { signOut } from 'firebase/auth';
 import { collection, onSnapshot, query, orderBy, doc, updateDoc, deleteDoc } from 'firebase/firestore';
-import { auth, db } from '../firebase';
+import { db } from '../firebase';
 import { useSiteData } from '../context/SiteDataContext';
 import { useToast } from '../context/ToastContext';
 import { services as defaultServices } from '../data/services';
@@ -25,6 +24,7 @@ const STATUS_STYLES = {
 
 const ICON_OPTIONS = ['Building2', 'Landmark', 'Monitor', 'Layers', 'Briefcase', 'Globe', 'Shield'];
 const ICON_MAP = { Building2, Landmark, Monitor, Layers, Briefcase, Globe, Shield };
+const SEEN_INQUIRIES_STORAGE_KEY = 'opsynera_admin_seen_inquiries';
 
 const NAV_ITEMS = [
   { key: 'services',   label: 'Services',   Icon: FileText },
@@ -354,57 +354,12 @@ function IndustriesManager() {
 // ═══════════════════════════════════════════════════════════════
 //  CONTACTS MANAGER (WhatsApp + Call)
 // ═══════════════════════════════════════════════════════════════
-function ContactsManager() {
+function ContactsManager({ contacts, loading }) {
   const { addToast } = useToast();
-  const [contacts, setContacts]   = useState([]);
-  const [loading, setLoading]     = useState(true);
   const [viewing, setViewing]     = useState(null);
   const [deleting, setDeleting]   = useState(null);
   const [adminNotesInput, setAdminNotesInput] = useState('');
   const [savingNotes, setSavingNotes] = useState(false);
-
-  // Live Firestore subscription to 'inquiries' collection
-  useEffect(() => {
-    setLoading(true);
-    const q = query(collection(db, 'inquiries'), orderBy('submittedAt', 'desc'));
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const list = snapshot.docs.map((docSnap) => {
-          const data = docSnap.data();
-          let dateStr = 'Recent';
-          if (data.submittedAt?.toDate) {
-            dateStr = data.submittedAt.toDate().toLocaleString('en-GB', {
-              day: '2-digit', month: 'short', year: 'numeric',
-              hour: '2-digit', minute: '2-digit'
-            });
-          }
-          return {
-            id: docSnap.id,
-            name: data.fullName || 'Anonymous',
-            company: data.company || '—',
-            service: data.service || '—',
-            industry: data.industry || '—',
-            phone: data.phone || '—',
-            email: data.email || '—',
-            description: data.description || '',
-            contactPref: data.contactMethod || 'Email',
-            date: dateStr,
-            status: data.status || 'New',
-            adminNotes: data.adminNotes || '',
-          };
-        });
-        setContacts(list);
-        setLoading(false);
-      },
-      (err) => {
-        console.error('Error fetching inquiries from Firestore:', err);
-        setLoading(false);
-        addToast('Failed to connect to Firestore inquiries collection.', 'error');
-      }
-    );
-    return () => unsubscribe();
-  }, [addToast]);
 
   // Sync admin notes input when viewing changes
   useEffect(() => {
@@ -704,9 +659,89 @@ function ContactsManager() {
 //  MAIN ADMIN PANEL
 // ═══════════════════════════════════════════════════════════════
 export default function AdminPanel({ onLogout, onViewSite }) {
-  const [activeTab, setActiveTab]         = useState('services');
-  const [sidebarOpen, setSidebarOpen]     = useState(true);
-  const [confirmLogout, setConfirmLogout] = useState(false);
+  const { addToast } = useToast();
+  const [activeTab, setActiveTab]               = useState('services');
+  const [sidebarOpen, setSidebarOpen]           = useState(true);
+  const [confirmLogout, setConfirmLogout]       = useState(false);
+  const [inquiries, setInquiries]               = useState([]);
+  const [inquiriesLoading, setInquiriesLoading] = useState(true);
+  const [seenInquiryIds, setSeenInquiryIds]     = useState(() => {
+    try {
+      const saved = localStorage.getItem(SEEN_INQUIRIES_STORAGE_KEY);
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  // Live Firestore subscription to 'inquiries' so sidebar badge updates from any tab
+  useEffect(() => {
+    setInquiriesLoading(true);
+    const q = query(collection(db, 'inquiries'), orderBy('submittedAt', 'desc'));
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const list = snapshot.docs.map((docSnap) => {
+          const data = docSnap.data();
+          let dateStr = 'Recent';
+          if (data.submittedAt?.toDate) {
+            dateStr = data.submittedAt.toDate().toLocaleString('en-GB', {
+              day: '2-digit', month: 'short', year: 'numeric',
+              hour: '2-digit', minute: '2-digit'
+            });
+          }
+          return {
+            id: docSnap.id,
+            name: data.fullName || 'Anonymous',
+            company: data.company || '—',
+            service: data.service || '—',
+            industry: data.industry || '—',
+            phone: data.phone || '—',
+            email: data.email || '—',
+            description: data.description || '',
+            contactPref: data.contactMethod || 'Email',
+            date: dateStr,
+            status: data.status || 'New',
+            adminNotes: data.adminNotes || '',
+          };
+        });
+        setInquiries(list);
+        setInquiriesLoading(false);
+      },
+      (err) => {
+        console.error('Error fetching inquiries from Firestore:', err);
+        setInquiriesLoading(false);
+        addToast('Failed to connect to Firestore inquiries collection.', 'error');
+      }
+    );
+    return () => unsubscribe();
+  }, [addToast]);
+
+  // Mark incoming inquiries as seen once the admin opens the Responses tab
+  useEffect(() => {
+    if (activeTab !== 'contacts' || inquiriesLoading) return;
+    const currentIds = inquiries.map((item) => item.id);
+    if (currentIds.length === 0) return;
+
+    setSeenInquiryIds((prev) => {
+      const prevSet = new Set(prev);
+      const hasUnseen = currentIds.some((id) => !prevSet.has(id));
+      if (!hasUnseen) return prev;
+      const merged = Array.from(new Set([...prev, ...currentIds])).slice(-500);
+      try {
+        localStorage.setItem(SEEN_INQUIRIES_STORAGE_KEY, JSON.stringify(merged));
+      } catch {
+        // ignore storage quota errors
+      }
+      return merged;
+    });
+  }, [activeTab, inquiries, inquiriesLoading]);
+
+  const seenSet = new Set(seenInquiryIds);
+  const unseenResponsesCount = inquiries.filter(
+    (c) => c.status === 'New' && !seenSet.has(c.id)
+  ).length;
 
   return (
     <div className="fixed inset-0 z-[9998] flex bg-[#F5F7FA] overflow-hidden" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
@@ -738,13 +773,35 @@ export default function AdminPanel({ onLogout, onViewSite }) {
                 key={key}
                 onClick={() => setActiveTab(key)}
                 title={!sidebarOpen ? label : undefined}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all duration-150 ${
+                className={`relative w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all duration-150 ${
                   activeTab === key ? 'bg-white/12 text-white' : 'text-white/50 hover:text-white/80 hover:bg-white/5'
                 }`}
               >
                 <Icon size={17} className="flex-shrink-0" />
                 {sidebarOpen && <span className="text-sm font-semibold truncate">{label}</span>}
-                {sidebarOpen && activeTab === key && <ChevronRight size={13} className="ml-auto opacity-50" />}
+
+                {sidebarOpen && (
+                  <div className="ml-auto flex items-center gap-1.5 flex-shrink-0">
+                    {key === 'contacts' && unseenResponsesCount > 0 && (
+                      <span
+                        aria-label={`${unseenResponsesCount} new unseen responses`}
+                        className="min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[10px] font-extrabold flex items-center justify-center leading-none shadow-xs"
+                      >
+                        {unseenResponsesCount > 99 ? '99+' : unseenResponsesCount}
+                      </span>
+                    )}
+                    {activeTab === key && <ChevronRight size={13} className="opacity-50" />}
+                  </div>
+                )}
+
+                {!sidebarOpen && key === 'contacts' && unseenResponsesCount > 0 && (
+                  <span
+                    aria-label={`${unseenResponsesCount} new unseen responses`}
+                    className="absolute top-1.5 right-2 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-extrabold flex items-center justify-center leading-none ring-2 ring-[#071A3D]"
+                  >
+                    {unseenResponsesCount > 99 ? '99+' : unseenResponsesCount}
+                  </span>
+                )}
               </button>
             ))}
           </nav>
@@ -812,7 +869,7 @@ export default function AdminPanel({ onLogout, onViewSite }) {
             >
               {activeTab === 'services'   && <ServicesManager />}
               {activeTab === 'industries' && <IndustriesManager />}
-              {activeTab === 'contacts'   && <ContactsManager />}
+              {activeTab === 'contacts'   && <ContactsManager contacts={inquiries} loading={inquiriesLoading} />}
             </motion.div>
           </AnimatePresence>
         </main>
