@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   FileText, Mail, LogOut, Eye,
   Shield, Globe, AlertTriangle,
-  ChevronRight, X, ExternalLink,
+  ChevronLeft, ChevronRight, X, ExternalLink,
   Plus, Edit2, Trash2, Phone, MessageCircle, Save,
   Building2, Layers, Briefcase, Landmark, Monitor, Loader2
 } from 'lucide-react';
@@ -666,49 +666,78 @@ function ContactsManager() {
 //  MAIN ADMIN PANEL
 // ═══════════════════════════════════════════════════════════════
 export default function AdminPanel({ onLogout, onViewSite }) {
-  const [activeTab, setActiveTab] = useState('services');
+  const [activeTab, setActiveTab]     = useState('services');
+  const [sidebarOpen, setSidebarOpen] = useState(true);
 
   return (
     <div className="fixed inset-0 z-[9998] flex bg-[#F5F7FA] overflow-hidden" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
 
-      {/* Sidebar */}
-      <aside className="w-[220px] flex-shrink-0 bg-[#071A3D] flex flex-col overflow-hidden h-full">
-        {/* Logo */}
-        <div className="px-3.5 py-5 flex items-center gap-3 border-b border-white/10">
-          <div className="w-9 h-9 rounded-xl bg-[#C49A6C]/20 border border-[#C49A6C]/30 flex items-center justify-center flex-shrink-0">
-            <Shield size={18} className="text-[#C49A6C]" />
+      {/* Sidebar Wrapper — allows middle edge collapse toggle to sit cleanly on the blue divider line */}
+      <div className="relative flex-shrink-0 h-full z-20">
+        <motion.aside
+          animate={{ width: sidebarOpen ? 220 : 68 }}
+          transition={{ duration: 0.25, ease: 'easeInOut' }}
+          className="bg-[#071A3D] flex flex-col overflow-hidden h-full"
+        >
+          {/* Logo */}
+          <div className="px-3.5 py-5 flex items-center gap-3 border-b border-white/10">
+            <div className="w-9 h-9 rounded-xl bg-[#C49A6C]/20 border border-[#C49A6C]/30 flex items-center justify-center flex-shrink-0">
+              <Shield size={18} className="text-[#C49A6C]" />
+            </div>
+            {sidebarOpen && (
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }}>
+                <p className="text-[9px] font-black tracking-[0.2em] text-[#C49A6C] uppercase leading-none">Opsynera</p>
+                <p className="text-white font-bold text-xs tracking-wide mt-0.5">Admin Panel</p>
+              </motion.div>
+            )}
           </div>
-          <div>
-            <p className="text-[9px] font-black tracking-[0.2em] text-[#C49A6C] uppercase leading-none">Opsynera</p>
-            <p className="text-white font-bold text-xs tracking-wide mt-0.5">Admin Panel</p>
-          </div>
-        </div>
 
-        {/* Nav */}
-        <nav className="flex-1 py-4 space-y-1 px-2">
-          {NAV_ITEMS.map(({ key, label, Icon }) => (
+          {/* Nav */}
+          <nav className="flex-1 py-4 space-y-1 px-2">
+            {NAV_ITEMS.map(({ key, label, Icon }) => (
+              <button
+                key={key}
+                onClick={() => setActiveTab(key)}
+                title={!sidebarOpen ? label : undefined}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all duration-150 ${
+                  activeTab === key ? 'bg-white/12 text-white' : 'text-white/50 hover:text-white/80 hover:bg-white/5'
+                }`}
+              >
+                <Icon size={17} className="flex-shrink-0" />
+                {sidebarOpen && <span className="text-sm font-semibold truncate">{label}</span>}
+                {sidebarOpen && activeTab === key && <ChevronRight size={13} className="ml-auto opacity-50" />}
+              </button>
+            ))}
+          </nav>
+
+          {/* Footer */}
+          <div className="px-2 py-3 border-t border-white/10">
             <button
-              key={key}
-              onClick={() => setActiveTab(key)}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all duration-150 ${
-                activeTab === key ? 'bg-white/12 text-white' : 'text-white/50 hover:text-white/80 hover:bg-white/5'
-              }`}
+              onClick={onLogout}
+              title={!sidebarOpen ? 'Sign Out' : undefined}
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-all cursor-pointer"
             >
-              <Icon size={17} className="flex-shrink-0" />
-              <span className="text-sm font-semibold truncate">{label}</span>
-              {activeTab === key && <ChevronRight size={13} className="ml-auto opacity-50" />}
+              <LogOut size={17} className="flex-shrink-0" />
+              {sidebarOpen && <span className="text-sm font-semibold">Sign Out</span>}
             </button>
-          ))}
-        </nav>
+          </div>
+        </motion.aside>
 
-        {/* Footer */}
-        <div className="px-2 py-3 border-t border-white/10">
-          <button onClick={onLogout} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-all cursor-pointer">
-            <LogOut size={17} className="flex-shrink-0" />
-            <span className="text-sm font-semibold">Sign Out</span>
-          </button>
-        </div>
-      </aside>
+        {/* Collapse / Open Toggle Centered on the Sidebar's Right Blue Edge */}
+        <button
+          type="button"
+          onClick={() => setSidebarOpen((prev) => !prev)}
+          title={sidebarOpen ? 'Collapse sidebar' : 'Open sidebar'}
+          aria-label={sidebarOpen ? 'Collapse sidebar' : 'Open sidebar'}
+          className="absolute top-1/2 right-0 -translate-y-1/2 translate-x-1/2 z-30 w-7 h-7 rounded-full bg-white text-[#071A3D] border border-slate-200 hover:border-[#C49A6C] hover:text-[#C49A6C] shadow-md flex items-center justify-center transition-all duration-150 hover:scale-110 cursor-pointer"
+        >
+          {sidebarOpen ? (
+            <ChevronLeft size={15} strokeWidth={2.5} />
+          ) : (
+            <ChevronRight size={15} strokeWidth={2.5} />
+          )}
+        </button>
+      </div>
 
       {/* Main */}
       <div className="flex-1 flex flex-col overflow-hidden">
