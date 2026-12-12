@@ -79,6 +79,44 @@ function DeleteConfirm({ name, onConfirm, onClose }) {
   );
 }
 
+// ── Logout Warning Confirm Modal ──────────────────────────────────
+function LogoutConfirm({ onConfirm, onClose }) {
+  return (
+    <Modal title="Confirm Sign Out" onClose={onClose}>
+      <div className="p-6 space-y-5">
+        <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl p-4">
+          <AlertTriangle size={18} className="text-amber-600 flex-shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="text-sm font-bold text-[#071A3D]">
+              Are you sure you want to sign out?
+            </p>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Signing out will end your Admin Panel session immediately, and any unsaved edits will be lost.
+            </p>
+          </div>
+        </div>
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            className="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-sm font-bold hover:bg-red-700 transition-colors flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <LogOut size={15} />
+            Sign Out
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 // ═══════════════════════════════════════════════════════════════
 //  SERVICES CRUD
 // ═══════════════════════════════════════════════════════════════
@@ -666,8 +704,9 @@ function ContactsManager() {
 //  MAIN ADMIN PANEL
 // ═══════════════════════════════════════════════════════════════
 export default function AdminPanel({ onLogout, onViewSite }) {
-  const [activeTab, setActiveTab]     = useState('services');
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [activeTab, setActiveTab]         = useState('services');
+  const [sidebarOpen, setSidebarOpen]     = useState(true);
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   return (
     <div className="fixed inset-0 z-[9998] flex bg-[#F5F7FA] overflow-hidden" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
@@ -713,7 +752,7 @@ export default function AdminPanel({ onLogout, onViewSite }) {
           {/* Footer */}
           <div className="px-2 py-3 border-t border-white/10">
             <button
-              onClick={onLogout}
+              onClick={() => setConfirmLogout(true)}
               title={!sidebarOpen ? 'Sign Out' : undefined}
               className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-all cursor-pointer"
             >
@@ -778,6 +817,19 @@ export default function AdminPanel({ onLogout, onViewSite }) {
           </AnimatePresence>
         </main>
       </div>
+
+      {/* Custom Logout Confirmation Modal */}
+      <AnimatePresence>
+        {confirmLogout && (
+          <LogoutConfirm
+            onConfirm={() => {
+              setConfirmLogout(false);
+              onLogout();
+            }}
+            onClose={() => setConfirmLogout(false)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
