@@ -3,13 +3,12 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   FileText, Mail, LogOut, Eye,
   Shield, Globe, AlertTriangle,
-  ChevronRight, X, ExternalLink,
+  ChevronLeft, ChevronRight, X, ExternalLink,
   Plus, Edit2, Trash2, Phone, MessageCircle, Save,
   Building2, Layers, Briefcase, Landmark, Monitor, Loader2
 } from 'lucide-react';
-import { signOut } from 'firebase/auth';
 import { collection, onSnapshot, query, orderBy, doc, updateDoc, deleteDoc } from 'firebase/firestore';
-import { auth, db } from '../firebase';
+import { db } from '../firebase';
 import { useSiteData } from '../context/SiteDataContext';
 import { useToast } from '../context/ToastContext';
 import { services as defaultServices } from '../data/services';
@@ -25,11 +24,12 @@ const STATUS_STYLES = {
 
 const ICON_OPTIONS = ['Building2', 'Landmark', 'Monitor', 'Layers', 'Briefcase', 'Globe', 'Shield'];
 const ICON_MAP = { Building2, Landmark, Monitor, Layers, Briefcase, Globe, Shield };
+const SEEN_INQUIRIES_STORAGE_KEY = 'opsynera_admin_seen_inquiries';
 
 const NAV_ITEMS = [
   { key: 'services',   label: 'Services',   Icon: FileText },
   { key: 'industries', label: 'Industries', Icon: Building2 },
-  { key: 'contacts',   label: 'Contacts',   Icon: Mail },
+  { key: 'contacts',   label: 'Responses',  Icon: Mail },
 ];
 
 // ── Reusable Modal Shell ─────────────────────────────────────────
@@ -73,6 +73,44 @@ function DeleteConfirm({ name, onConfirm, onClose }) {
         <div className="flex gap-3">
           <button onClick={onClose} className="flex-1 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition-colors">Cancel</button>
           <button onClick={onConfirm} className="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-sm font-bold hover:bg-red-700 transition-colors">Delete</button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+// ── Logout Warning Confirm Modal ──────────────────────────────────
+function LogoutConfirm({ onConfirm, onClose }) {
+  return (
+    <Modal title="Confirm Sign Out" onClose={onClose}>
+      <div className="p-6 space-y-5">
+        <div className="flex items-start gap-3 bg-amber-50 border border-amber-200 rounded-xl p-4">
+          <AlertTriangle size={18} className="text-amber-600 flex-shrink-0 mt-0.5" />
+          <div className="space-y-1">
+            <p className="text-sm font-bold text-[#071A3D]">
+              Are you sure you want to sign out?
+            </p>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              Signing out will end your Admin Panel session immediately, and any unsaved edits will be lost.
+            </p>
+          </div>
+        </div>
+        <div className="flex gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-600 hover:bg-slate-50 transition-colors cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            className="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-sm font-bold hover:bg-red-700 transition-colors flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <LogOut size={15} />
+            Sign Out
+          </button>
         </div>
       </div>
     </Modal>
@@ -316,57 +354,12 @@ function IndustriesManager() {
 // ═══════════════════════════════════════════════════════════════
 //  CONTACTS MANAGER (WhatsApp + Call)
 // ═══════════════════════════════════════════════════════════════
-function ContactsManager() {
+function ContactsManager({ contacts, loading }) {
   const { addToast } = useToast();
-  const [contacts, setContacts]   = useState([]);
-  const [loading, setLoading]     = useState(true);
   const [viewing, setViewing]     = useState(null);
   const [deleting, setDeleting]   = useState(null);
   const [adminNotesInput, setAdminNotesInput] = useState('');
   const [savingNotes, setSavingNotes] = useState(false);
-
-  // Live Firestore subscription to 'inquiries' collection
-  useEffect(() => {
-    setLoading(true);
-    const q = query(collection(db, 'inquiries'), orderBy('submittedAt', 'desc'));
-    const unsubscribe = onSnapshot(
-      q,
-      (snapshot) => {
-        const list = snapshot.docs.map((docSnap) => {
-          const data = docSnap.data();
-          let dateStr = 'Recent';
-          if (data.submittedAt?.toDate) {
-            dateStr = data.submittedAt.toDate().toLocaleString('en-GB', {
-              day: '2-digit', month: 'short', year: 'numeric',
-              hour: '2-digit', minute: '2-digit'
-            });
-          }
-          return {
-            id: docSnap.id,
-            name: data.fullName || 'Anonymous',
-            company: data.company || '—',
-            service: data.service || '—',
-            industry: data.industry || '—',
-            phone: data.phone || '—',
-            email: data.email || '—',
-            description: data.description || '',
-            contactPref: data.contactMethod || 'Email',
-            date: dateStr,
-            status: data.status || 'New',
-            adminNotes: data.adminNotes || '',
-          };
-        });
-        setContacts(list);
-        setLoading(false);
-      },
-      (err) => {
-        console.error('Error fetching inquiries from Firestore:', err);
-        setLoading(false);
-        addToast('Failed to connect to Firestore inquiries collection.', 'error');
-      }
-    );
-    return () => unsubscribe();
-  }, [addToast]);
 
   // Sync admin notes input when viewing changes
   useEffect(() => {
@@ -666,49 +659,181 @@ function ContactsManager() {
 //  MAIN ADMIN PANEL
 // ═══════════════════════════════════════════════════════════════
 export default function AdminPanel({ onLogout, onViewSite }) {
-  const [activeTab, setActiveTab] = useState('services');
+  const { addToast } = useToast();
+  const [activeTab, setActiveTab]               = useState('services');
+  const [sidebarOpen, setSidebarOpen]           = useState(true);
+  const [confirmLogout, setConfirmLogout]       = useState(false);
+  const [inquiries, setInquiries]               = useState([]);
+  const [inquiriesLoading, setInquiriesLoading] = useState(true);
+  const [seenInquiryIds, setSeenInquiryIds]     = useState(() => {
+    try {
+      const saved = localStorage.getItem(SEEN_INQUIRIES_STORAGE_KEY);
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  // Live Firestore subscription to 'inquiries' so sidebar badge updates from any tab
+  useEffect(() => {
+    setInquiriesLoading(true);
+    const q = query(collection(db, 'inquiries'), orderBy('submittedAt', 'desc'));
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const list = snapshot.docs.map((docSnap) => {
+          const data = docSnap.data();
+          let dateStr = 'Recent';
+          if (data.submittedAt?.toDate) {
+            dateStr = data.submittedAt.toDate().toLocaleString('en-GB', {
+              day: '2-digit', month: 'short', year: 'numeric',
+              hour: '2-digit', minute: '2-digit'
+            });
+          }
+          return {
+            id: docSnap.id,
+            name: data.fullName || 'Anonymous',
+            company: data.company || '—',
+            service: data.service || '—',
+            industry: data.industry || '—',
+            phone: data.phone || '—',
+            email: data.email || '—',
+            description: data.description || '',
+            contactPref: data.contactMethod || 'Email',
+            date: dateStr,
+            status: data.status || 'New',
+            adminNotes: data.adminNotes || '',
+          };
+        });
+        setInquiries(list);
+        setInquiriesLoading(false);
+      },
+      (err) => {
+        console.error('Error fetching inquiries from Firestore:', err);
+        setInquiriesLoading(false);
+        addToast('Failed to connect to Firestore inquiries collection.', 'error');
+      }
+    );
+    return () => unsubscribe();
+  }, [addToast]);
+
+  // Mark incoming inquiries as seen once the admin opens the Responses tab
+  useEffect(() => {
+    if (activeTab !== 'contacts' || inquiriesLoading) return;
+    const currentIds = inquiries.map((item) => item.id);
+    if (currentIds.length === 0) return;
+
+    setSeenInquiryIds((prev) => {
+      const prevSet = new Set(prev);
+      const hasUnseen = currentIds.some((id) => !prevSet.has(id));
+      if (!hasUnseen) return prev;
+      const merged = Array.from(new Set([...prev, ...currentIds])).slice(-500);
+      try {
+        localStorage.setItem(SEEN_INQUIRIES_STORAGE_KEY, JSON.stringify(merged));
+      } catch {
+        // ignore storage quota errors
+      }
+      return merged;
+    });
+  }, [activeTab, inquiries, inquiriesLoading]);
+
+  const seenSet = new Set(seenInquiryIds);
+  const unseenResponsesCount = inquiries.filter(
+    (c) => c.status === 'New' && !seenSet.has(c.id)
+  ).length;
 
   return (
     <div className="fixed inset-0 z-[9998] flex bg-[#F5F7FA] overflow-hidden" style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
 
-      {/* Sidebar */}
-      <aside className="w-[220px] flex-shrink-0 bg-[#071A3D] flex flex-col overflow-hidden h-full">
-        {/* Logo */}
-        <div className="px-3.5 py-5 flex items-center gap-3 border-b border-white/10">
-          <div className="w-9 h-9 rounded-xl bg-[#C49A6C]/20 border border-[#C49A6C]/30 flex items-center justify-center flex-shrink-0">
-            <Shield size={18} className="text-[#C49A6C]" />
+      {/* Sidebar Wrapper — allows middle edge collapse toggle to sit cleanly on the blue divider line */}
+      <div className="relative flex-shrink-0 h-full z-20">
+        <motion.aside
+          animate={{ width: sidebarOpen ? 220 : 68 }}
+          transition={{ duration: 0.25, ease: 'easeInOut' }}
+          className="bg-[#071A3D] flex flex-col overflow-hidden h-full"
+        >
+          {/* Logo */}
+          <div className="px-3.5 py-5 flex items-center gap-3 border-b border-white/10">
+            <div className="w-9 h-9 rounded-xl bg-[#C49A6C]/20 border border-[#C49A6C]/30 flex items-center justify-center flex-shrink-0">
+              <Shield size={18} className="text-[#C49A6C]" />
+            </div>
+            {sidebarOpen && (
+              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.1 }}>
+                <p className="text-[9px] font-black tracking-[0.2em] text-[#C49A6C] uppercase leading-none">Opsynera</p>
+                <p className="text-white font-bold text-xs tracking-wide mt-0.5">Admin Panel</p>
+              </motion.div>
+            )}
           </div>
-          <div>
-            <p className="text-[9px] font-black tracking-[0.2em] text-[#C49A6C] uppercase leading-none">Opsynera</p>
-            <p className="text-white font-bold text-xs tracking-wide mt-0.5">Admin Panel</p>
-          </div>
-        </div>
 
-        {/* Nav */}
-        <nav className="flex-1 py-4 space-y-1 px-2">
-          {NAV_ITEMS.map(({ key, label, Icon }) => (
+          {/* Nav */}
+          <nav className="flex-1 py-4 space-y-1 px-2">
+            {NAV_ITEMS.map(({ key, label, Icon }) => (
+              <button
+                key={key}
+                onClick={() => setActiveTab(key)}
+                title={!sidebarOpen ? label : undefined}
+                className={`relative w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all duration-150 ${
+                  activeTab === key ? 'bg-white/12 text-white' : 'text-white/50 hover:text-white/80 hover:bg-white/5'
+                }`}
+              >
+                <Icon size={17} className="flex-shrink-0" />
+                {sidebarOpen && <span className="text-sm font-semibold truncate">{label}</span>}
+
+                {sidebarOpen && (
+                  <div className="ml-auto flex items-center gap-1.5 flex-shrink-0">
+                    {key === 'contacts' && unseenResponsesCount > 0 && (
+                      <span
+                        aria-label={`${unseenResponsesCount} new unseen responses`}
+                        className="min-w-[20px] h-5 px-1.5 rounded-full bg-red-600 text-white text-[10px] font-extrabold flex items-center justify-center leading-none shadow-xs"
+                      >
+                        {unseenResponsesCount > 99 ? '99+' : unseenResponsesCount}
+                      </span>
+                    )}
+                    {activeTab === key && <ChevronRight size={13} className="opacity-50" />}
+                  </div>
+                )}
+
+                {!sidebarOpen && key === 'contacts' && unseenResponsesCount > 0 && (
+                  <span
+                    aria-label={`${unseenResponsesCount} new unseen responses`}
+                    className="absolute top-1.5 right-2 min-w-[16px] h-4 px-1 rounded-full bg-red-600 text-white text-[9px] font-extrabold flex items-center justify-center leading-none ring-2 ring-[#071A3D]"
+                  >
+                    {unseenResponsesCount > 99 ? '99+' : unseenResponsesCount}
+                  </span>
+                )}
+              </button>
+            ))}
+          </nav>
+
+          {/* Footer */}
+          <div className="px-2 py-3 border-t border-white/10">
             <button
-              key={key}
-              onClick={() => setActiveTab(key)}
-              className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-left transition-all duration-150 ${
-                activeTab === key ? 'bg-white/12 text-white' : 'text-white/50 hover:text-white/80 hover:bg-white/5'
-              }`}
+              onClick={() => setConfirmLogout(true)}
+              title={!sidebarOpen ? 'Sign Out' : undefined}
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-all cursor-pointer"
             >
-              <Icon size={17} className="flex-shrink-0" />
-              <span className="text-sm font-semibold truncate">{label}</span>
-              {activeTab === key && <ChevronRight size={13} className="ml-auto opacity-50" />}
+              <LogOut size={17} className="flex-shrink-0" />
+              {sidebarOpen && <span className="text-sm font-semibold">Sign Out</span>}
             </button>
-          ))}
-        </nav>
+          </div>
+        </motion.aside>
 
-        {/* Footer */}
-        <div className="px-2 py-3 border-t border-white/10">
-          <button onClick={onLogout} className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-red-400 hover:text-red-300 hover:bg-red-500/10 transition-all cursor-pointer">
-            <LogOut size={17} className="flex-shrink-0" />
-            <span className="text-sm font-semibold">Sign Out</span>
-          </button>
-        </div>
-      </aside>
+        {/* Collapse / Open Toggle Centered on the Sidebar's Right Blue Edge */}
+        <button
+          type="button"
+          onClick={() => setSidebarOpen((prev) => !prev)}
+          title={sidebarOpen ? 'Collapse sidebar' : 'Open sidebar'}
+          aria-label={sidebarOpen ? 'Collapse sidebar' : 'Open sidebar'}
+          className="absolute top-1/2 right-0 -translate-y-1/2 translate-x-1/2 z-30 w-7 h-7 rounded-full bg-white text-[#071A3D] border border-slate-200 hover:border-[#C49A6C] hover:text-[#C49A6C] shadow-md flex items-center justify-center transition-all duration-150 hover:scale-110 cursor-pointer"
+        >
+          {sidebarOpen ? (
+            <ChevronLeft size={15} strokeWidth={2.5} />
+          ) : (
+            <ChevronRight size={15} strokeWidth={2.5} />
+          )}
+        </button>
+      </div>
 
       {/* Main */}
       <div className="flex-1 flex flex-col overflow-hidden">
@@ -744,11 +869,24 @@ export default function AdminPanel({ onLogout, onViewSite }) {
             >
               {activeTab === 'services'   && <ServicesManager />}
               {activeTab === 'industries' && <IndustriesManager />}
-              {activeTab === 'contacts'   && <ContactsManager />}
+              {activeTab === 'contacts'   && <ContactsManager contacts={inquiries} loading={inquiriesLoading} />}
             </motion.div>
           </AnimatePresence>
         </main>
       </div>
+
+      {/* Custom Logout Confirmation Modal */}
+      <AnimatePresence>
+        {confirmLogout && (
+          <LogoutConfirm
+            onConfirm={() => {
+              setConfirmLogout(false);
+              onLogout();
+            }}
+            onClose={() => setConfirmLogout(false)}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 }
