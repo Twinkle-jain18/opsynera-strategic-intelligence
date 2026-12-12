@@ -1,0 +1,26 @@
+/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/textures/*
+  Cache-Control: public, max-age=604800
+
+/earth-blue-marble.jpg
+  Cache-Control: public, max-age=604800
+
+/earth-night-highres.jpg
+  Cache-Control: public, max-age=604800
+
+/logo.png
+  Cache-Control: public, max-age=86400
+
+/logo-crest.png
+  Cache-Control: public, max-age=86400
+
+/logo-watermark.png
+  Cache-Control: public, max-age=86400

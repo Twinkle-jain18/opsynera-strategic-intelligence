@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import logoImg from '../assets/logo.png';
+import logoCrestImg from '../assets/logo-crest.png';
 
 export default function SplashScreen({ onComplete, isReload = false }) {
   const [progress, setProgress] = useState(0);
@@ -122,26 +122,26 @@ export default function SplashScreen({ onComplete, isReload = false }) {
           <motion.div
             animate={isFlying ? { opacity: 0 } : { opacity: [0.4, 0.15, 0], scale: [0.85, 1.4, 1.7] }}
             transition={{ repeat: Infinity, duration: 2.2, ease: 'easeOut' }}
-            className="absolute w-44 h-44 rounded-full border border-[#C49A6C]/40 pointer-events-none"
+            className="absolute w-36 h-36 sm:w-44 sm:h-44 rounded-full border border-[#C49A6C]/40 pointer-events-none"
           />
 
           <motion.div
             animate={isFlying ? { opacity: 0 } : { opacity: [0.5, 0.2, 0], scale: [0.85, 1.25, 1.5] }}
             transition={{ repeat: Infinity, duration: 2.2, delay: 0.7, ease: 'easeOut' }}
-            className="absolute w-44 h-44 rounded-full border border-[#071A3D]/20 pointer-events-none"
+            className="absolute w-36 h-36 sm:w-44 sm:h-44 rounded-full border border-[#071A3D]/20 pointer-events-none"
           />
 
           {/* Glowing Aura */}
           <motion.div
             animate={isFlying ? { opacity: 0 } : { opacity: [0.2, 0.45, 0.2], scale: [0.95, 1.05, 0.95] }}
             transition={{ repeat: Infinity, duration: 3, ease: 'easeInOut' }}
-            className="absolute w-48 h-48 bg-gradient-to-tr from-[#1676C5]/15 to-[#C49A6C]/15 rounded-full blur-2xl pointer-events-none"
+            className="absolute w-40 h-40 sm:w-48 sm:h-48 bg-gradient-to-tr from-[#1676C5]/15 to-[#C49A6C]/15 rounded-full blur-2xl pointer-events-none"
           />
 
           {/* Central Logo Crest — Navigates to Navbar on completion */}
           <motion.div
             ref={splashCrestRef}
-            initial={{ opacity: 0, scale: 0.8, y: 15 }}
+            initial={{ opacity: 0, scale: 0.8, y: 15, borderRadius: '50%' }}
             animate={
               isFlying && crestDelta
                 ? {
@@ -149,26 +149,25 @@ export default function SplashScreen({ onComplete, isReload = false }) {
                     x: crestDelta.x,
                     y: crestDelta.y,
                     scale: crestDelta.scale,
-                    borderRadius: 12,
+                    borderRadius: '32%',
                     boxShadow: '0 1px 3px rgba(7, 26, 61, 0.1)',
                   }
-                : { opacity: 1, scale: 1, x: 0, y: 0 }
+                : { opacity: 1, scale: 1, x: 0, y: 0, borderRadius: '50%' }
             }
             transition={
               isFlying
                 ? { duration: isReload ? 0.8 : 0.85, ease: [0.16, 1, 0.3, 1] }
                 : { duration: 0.7, ease: [0.16, 1, 0.3, 1] }
             }
-            className="relative w-36 h-36 sm:w-44 sm:h-44 rounded-2xl sm:rounded-3xl flex items-center justify-center overflow-hidden bg-[#071A3D] border border-[rgba(244,179,35,0.4)] shadow-[0_12px_32px_rgba(7,26,61,0.22)]"
+            className="relative w-36 h-36 sm:w-44 sm:h-44 rounded-full flex items-center justify-center overflow-hidden bg-[#071A3D] border border-[rgba(244,179,35,0.45)] shadow-[0_12px_32px_rgba(7,26,61,0.22)]"
             style={{ transformOrigin: 'center center' }}
           >
             <img
-              src={logoImg}
+              src={logoCrestImg}
               alt="Opsynera"
               className="w-full h-full object-contain"
-              style={{ mixBlendMode: 'screen', transform: 'scale(1.15)' }}
               onError={(e) => {
-                e.currentTarget.src = '/logo.png';
+                e.currentTarget.src = '/logo-crest.png';
               }}
             />
 
