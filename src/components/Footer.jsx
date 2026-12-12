@@ -141,15 +141,35 @@ export default function Footer() {
 
       {/* Bottom Copyright Bar */}
       <div className="border-t border-slate-800/80 bg-[#010511]">
-        <div className="site-container py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
-          <div>
+        <div className="site-container py-5 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
+          <div className="text-center sm:text-left">
             &copy; {year} Opsynera – Strategic Intelligence Advisory. All Rights Reserved.
           </div>
-          <div className="flex items-center gap-1.5 text-xs text-slate-400">
-            <span>Developed by</span>
-            <span className="font-semibold text-[#C49A6C] tracking-wide hover:text-white transition-colors">
-              Vironix
+
+          <div className="flex flex-col items-center gap-1.5 text-center">
+            <span className="text-[9.5px] font-semibold uppercase tracking-[0.2em] text-slate-500">
+              Designed and Developed By
             </span>
+            <a
+              href="https://vironix-omega.vercel.app"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center px-4 py-1 rounded-full bg-white/[0.06] border border-white/10 text-xs font-bold text-white tracking-wide hover:border-[#C49A6C]/60 hover:text-[#C49A6C] transition-colors"
+            >
+              Vironix
+            </a>
+            <div className="flex items-center gap-2 text-[11.5px] text-slate-300 font-medium">
+              <span>Twinkle J</span>
+              <span className="text-slate-600" aria-hidden="true"> | </span>
+              <a
+                href="https://shivanandvn.vercel.app/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-[#C49A6C] transition-colors"
+              >
+                Shivanand VN
+              </a>
+            </div>
           </div>
         </div>
       </div>
